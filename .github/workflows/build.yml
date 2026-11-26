@@ -1,0 +1,94 @@
+# Builds, tests and publishes the Kiosk app on every push. Explained step by step in docs/BUILD_AND_RELEASE.md.
+name: Build
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: write   # needed to publish the "latest" release
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Restore app signing key (KEYSTORE_BASE64 secret)
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | tr -d '\r\n ' | base64 -d > "$RUNNER_TEMP/kiosk.jks"
+            echo "KEYSTORE_FILE=$RUNNER_TEMP/kiosk.jks" >> "$GITHUB_ENV"
+            echo "Signing with the release key from repo secrets."
+          else
+            echo "::warning::No KEYSTORE_BASE64 secret. This APK is signed with a THROWAWAY key: phones set up with it can never update in place. Add the secrets (docs/SIGNING.md)."
+          fi
+
+      - name: Test and build
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon :logic:test :app:assembleRelease
+
+      - name: Collect APK and make setup QR
+        run: |
+          cp app/build/outputs/apk/release/app-release.apk kiosk.apk
+          sha256sum kiosk.apk | tee kiosk.apk.sha256
+          pip install --quiet "qrcode[pil]" cryptography
+          python tools/make_qr.py kiosk.apk \
+            "https://github.com/${{ github.repository }}/releases/download/latest/kiosk.apk"
+
+      - name: Sign update.json (only if POLICY_PRIVATE_KEY secret and keys/policy_public.pem exist)
+        env:
+          POLICY_PRIVATE_KEY: ${{ secrets.POLICY_PRIVATE_KEY }}
+        run: |
+          if [ -n "$POLICY_PRIVATE_KEY" ] && [ -f keys/policy_public.pem ]; then
+            printf '%s\n' "$POLICY_PRIVATE_KEY" > "$RUNNER_TEMP/policy_private.pem"
+            VERSION_CODE=$(( ${{ github.run_number }} + 100 ))
+            python tools/policy_tool.py update kiosk.apk \
+              "https://github.com/${{ github.repository }}/releases/download/latest/kiosk.apk" \
+              "$VERSION_CODE" "${{ github.run_number }}" "$RUNNER_TEMP/policy_private.pem" > update.json
+            python tools/policy_tool.py verify update.json keys/policy_public.pem
+            rm "$RUNNER_TEMP/policy_private.pem"
+          else
+            echo "No policy signing key: phones won't self-update from this build (docs/REMOTE_MANAGEMENT.md)."
+            : > update.json.skip
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kiosk
+          path: |
+            kiosk.apk
+            kiosk.apk.sha256
+            setup-qr.png
+            provisioning.json
+            update.json
+          if-no-files-found: warn
+
+      - name: Publish to the "latest" release (main branch only)
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view latest >/dev/null 2>&1 || \
+            gh release create latest --title "Latest build" --prerelease \
+              --notes "Built automatically from main. See docs/PROVISIONING.md: factory reset a phone, tap the welcome screen 6 times, scan setup-qr.png."
+          FILES="kiosk.apk kiosk.apk.sha256 setup-qr.png provisioning.json"
+          [ -f update.json ] && FILES="$FILES update.json"
+          gh release upload latest $FILES --clobber
+          gh release edit latest --notes "Build ${{ github.run_number }} (versionCode $(( ${{ github.run_number }} + 100 ))) from ${GITHUB_SHA::7}. SHA-256: $(cut -d' ' -f1 kiosk.apk.sha256). Setup: docs/PROVISIONING.md"

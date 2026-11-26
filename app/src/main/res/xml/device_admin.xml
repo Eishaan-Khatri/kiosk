@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Device Owner gets its powers from being the owner, not from this list.
+     force-lock and wipe-data are listed so remote lock / wipe also work on older Android. -->
+<device-admin>
+    <uses-policies>
+        <force-lock />
+        <wipe-data />
+    </uses-policies>
+</device-admin>

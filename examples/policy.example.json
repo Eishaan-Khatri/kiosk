@@ -1,0 +1,18 @@
+{
+  "serial": 1,
+  "devices": ["*"],
+  "settings": {
+    "mode": "payments",
+    "language": "hi",
+    "smsBackup": false,
+    "firewall": false,
+    "pollMinutes": 60,
+    "shopName": "Sharma Store",
+    "upiId": "sharma@okaxis",
+    "showQr": false,
+    "message": "",
+    "updateWindowStart": 120,
+    "updateWindowEnd": 300
+  },
+  "commands": []
+}
