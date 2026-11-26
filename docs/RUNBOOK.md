@@ -25,6 +25,8 @@ Index:
 18. [Phone lost or stolen](#18-phone-lost-or-stolen)
 19. [Factory reset protection after reset](#19-factory-reset-protection)
 20. [Collecting information to fix a hard bug](#20-collecting-information-for-a-hard-bug)
+21. [UPI app says "update required" / stops working](#21-upi-app-needs-an-update)
+22. [UPI app logged out or can't sign in](#22-upi-app-logged-out)
 
 ---
 
@@ -238,3 +240,20 @@ account was added during maintenance and not removed.
 3. What happened, when (time), what you expected.
 4. If possible (maintenance + USB debugging on a test phone): `adb logcat -d > log.txt`.
 Open a GitHub issue with all of that (remove customer names).
+
+## 21. UPI app needs an update
+
+While the kiosk is locked, installs (including Play Store updates) are blocked, and with no Google
+account Play can't auto-update anyway. Plan a **monthly maintenance visit** (or remote `maintenance`
+command + a call to the shop):
+1. Setup → Maintenance → Open Play Store → sign in with a Google account if needed.
+2. Update the UPI business app (and "Speech Services by Google").
+3. Remove the Google account again (Settings → Accounts), then Lock kiosk now.
+4. Make a ₹1 test payment.
+
+## 22. UPI app logged out
+
+Some apps add an Android account or need a fresh OTP login. Accounts are blocked while locked
+(`no_modify_accounts`). Start maintenance, sign in again (OTP comes to the shop owner's phone),
+lock. If it keeps happening on one app, note it in the event log/issue; that app may not like
+being on a second device.
