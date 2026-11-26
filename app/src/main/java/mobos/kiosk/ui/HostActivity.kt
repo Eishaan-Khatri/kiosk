@@ -42,6 +42,7 @@ class HostActivity : Activity() {
     private var mode: Mode? = null
     private var modeId = ""
     private var language = ""
+    private var lockedState: Boolean? = null
     private var taps = 0
     private var lastTap = 0L
     private val handler = Handler(Looper.getMainLooper())
@@ -118,6 +119,7 @@ class HostActivity : Activity() {
     @Deprecated("Deprecated in Android") override fun onBackPressed() {}
 
     private fun applyLockTask() {
+        lockedState = prefs.kioskLocked
         if (!DeviceOwner.isOwner(this)) return
         try {
             if (prefs.kioskLocked) {
@@ -143,6 +145,7 @@ class HostActivity : Activity() {
 
     private fun refresh() {
         if (prefs.mode != modeId || prefs.language != language) { showModeIfChanged(); return }
+        if (lockedState != prefs.kioskLocked) applyLockTask() // maintenance started/ended (e.g. remotely)
         lockCover.visible(prefs.remoteLocked)
         val warnings = ArrayList<String>()
         if (Maintenance.active(this) && DeviceOwner.isOwner(this))

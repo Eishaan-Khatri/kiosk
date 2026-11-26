@@ -10,3 +10,6 @@ local.properties
 keys/*private*
 *.p8
 ks.txt
+# Policy signing private key (tools/policy_tool.py keygen writes it here; move it out)
+policy_private.pem
+*private*.pem
