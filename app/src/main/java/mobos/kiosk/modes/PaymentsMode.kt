@@ -48,7 +48,7 @@ class PaymentsMode : Mode {
     override fun createView(host: HostActivity): View {
         this.host = host
         val col = host.column(12)
-        status = host.label("", 15f)
+        status = host.label("", 15f).apply { setOnClickListener { host.openNotificationAccess() } }
         col.addView(status)
 
         val today = host.card()
@@ -78,7 +78,7 @@ class PaymentsMode : Mode {
         val hi = lang() == "hi"
         status.text = when {
             ok -> if (hi) "✅ भुगतान सुन रहा है" else "✅ Listening for payments"
-            else -> if (hi) "❌ नोटिफिकेशन एक्सेस बंद है। सेटअप खोलें।" else "❌ Notification access is OFF. Open setup to turn it on."
+            else -> if (hi) "❌ नोटिफिकेशन एक्सेस बंद है। चालू करने के लिए यहाँ टैप करें।" else "❌ Notification access is OFF. Tap here to turn it on."
         }
         status.setTextColor(if (ok) C.GREEN else C.RED)
 

@@ -69,6 +69,9 @@ class Prefs(context: Context) {
     var tokenNumber: Int get() = p.getInt("token_no", 0); set(v) = putI("token_no", v)
     var tokenCounter: String get() = str("token_counter", ""); set(v) = put("token_counter", v)
 
+    /** false until "Finish setup" is pressed in the Getting started card. */
+    var welcomeDone: Boolean get() = p.getBoolean("welcome_done", false); set(v) = putB("welcome_done", v)
+
     // --- setup PIN ---
     var pinHash: String? get() = p.getString("pin_hash", null); set(v) = put("pin_hash", v)
     var pinFails: Int get() = p.getInt("pin_fails", 0); set(v) = putI("pin_fails", v)

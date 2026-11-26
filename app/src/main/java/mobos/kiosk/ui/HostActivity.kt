@@ -6,6 +6,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.provider.Settings
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
@@ -34,8 +35,14 @@ import mobos.kiosk.voice.Voice
  */
 class HostActivity : Activity() {
 
+    companion object {
+        /** Auto-open setup at most once per app start, even if the user backs out. */
+        private var welcomeShownThisRun = false
+    }
+
     private lateinit var prefs: Prefs
     private lateinit var title: TextView
+    private lateinit var gear: TextView
     private lateinit var banner: TextView
     private lateinit var container: FrameLayout
     private lateinit var lockCover: LinearLayout
@@ -62,11 +69,16 @@ class HostActivity : Activity() {
         val root = FrameLayout(this).apply { setBackgroundColor(C.BG) }
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
 
-        title = label("Kiosk", 20f, bold = true).apply {
-            setPadding(dp(16), dp(12), dp(16), dp(8))
-            setOnClickListener { titleTapped() }
+        val top = row().apply { setPadding(dp(16), dp(12), dp(8), dp(8)) }
+        title = label("Kiosk", 20f, bold = true).apply { setOnClickListener { titleTapped() } }
+        top.addView(title.weight(1f))
+        // Visible settings button whenever the phone is NOT a locked kiosk (normal install, or maintenance).
+        gear = label("⚙ Setup", 17f, bold = true, color = C.GREEN).apply {
+            setPadding(dp(12), dp(6), dp(12), dp(6))
+            setOnClickListener { openSetup() }
         }
-        col.addView(title)
+        top.addView(gear)
+        col.addView(top)
         banner = label("", 14f).apply {
             setPadding(dp(16), dp(8), dp(16), dp(8))
             setBackgroundColor(C.WARN_BG)
@@ -100,6 +112,11 @@ class HostActivity : Activity() {
         Maintenance.endIfExpired(this)
         applyLockTask()
         showModeIfChanged()
+        if (!prefs.welcomeDone && !welcomeShownThisRun) {
+            // First launch: open setup with the "Getting started" steps (PIN creation first on kiosk phones).
+            welcomeShownThisRun = true
+            openSetup()
+        }
         UiBus.subscribe(onChange)
         PaymentHub.addListener(onPayment)
         PaymentHub.rebindListener(this)
@@ -147,6 +164,7 @@ class HostActivity : Activity() {
         if (prefs.mode != modeId || prefs.language != language) { showModeIfChanged(); return }
         if (lockedState != prefs.kioskLocked) applyLockTask() // maintenance started/ended (e.g. remotely)
         lockCover.visible(prefs.remoteLocked)
+        gear.visible(!lockedKiosk())
         val warnings = ArrayList<String>()
         if (Maintenance.active(this) && DeviceOwner.isOwner(this))
             warnings.add("🔧 Maintenance: kiosk unlocked for ${Maintenance.minutesLeft(this)} more min")
@@ -155,6 +173,22 @@ class HostActivity : Activity() {
         banner.text = warnings.joinToString("\n")
         banner.visible(warnings.isNotEmpty())
         try { mode?.refresh() } catch (e: Exception) { EventLog.error("ui", "mode refresh", e) }
+    }
+
+    /** True only on a Device Owner phone whose kiosk is locked: then setup needs 7 taps + PIN. */
+    private fun lockedKiosk() = DeviceOwner.isOwner(this) && prefs.kioskLocked
+
+    /** Opens the setup panel. PIN only on a locked kiosk; a normal install opens it straight away. */
+    fun openSetup() {
+        val go = { startActivity(Intent(this, SetupActivity::class.java)) }
+        if (lockedKiosk()) PinGate.ask(this, go) else go()
+    }
+
+    /** Red "notification access is off" line was tapped. */
+    fun openNotificationAccess() {
+        if (lockedKiosk()) { openSetup(); return }
+        try { startActivity(Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS")) }
+        catch (_: Exception) { try { startActivity(Intent(Settings.ACTION_SETTINGS)) } catch (_: Exception) { } }
     }
 
     private fun titleTapped() {

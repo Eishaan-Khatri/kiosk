@@ -14,7 +14,19 @@ Token screen: press **Next** to call the next number (it's announced). **Back** 
 
 ## The setup panel (owner)
 
-Tap the title at the top **7 times quickly**, enter the PIN.
+How to open it:
+- **Normal install** (not a locked kiosk, e.g. testing on your own phone) and during maintenance:
+  tap **⚙ Setup** at the top right. No PIN needed.
+- **Locked kiosk phone**: tap the title at the top **7 times quickly**, enter the PIN.
+- There is **no default PIN**. The first time it asks you to create one.
+- The very first launch opens setup automatically with a **Getting started** card: language, mode,
+  notification access, keep-running (autostart/battery), test sound, Finish. "Show the Getting
+  started steps again" is in the Maintenance section.
+- Tapping the red "Notification access is OFF" line opens Android's notification access screen
+  (on a locked kiosk it opens setup instead).
+
+**Switching modes:** setup → **Mode** → tap payments / customer display / token. The main screen
+changes straight away.
 
 | Section | What's there |
 |---------|--------------|

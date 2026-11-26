@@ -19,7 +19,7 @@ Add a test with EVERY parser fix (RUNBOOK #3).
 
 Good for UI and voice. Use your current phone or any spare.
 1. Download `kiosk.apk` from the release, install (allow "unknown apps"; Play Protect → Install anyway).
-2. Open Kiosk. Tap the title 7× → create PIN.
+2. Open Kiosk. Setup opens by itself with "Getting started" (later: ⚙ Setup at top right; no PIN on a normal install).
 3. Language & voice → Test sound (Hindi, then English).
 4. Payments → Test payment ×3 → main screen shows them under Today with "(test)", not counted in total.
 5. Notification access → ON (Android 13: Allow restricted settings first). Receive ₹1 on a UPI app

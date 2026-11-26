@@ -75,6 +75,7 @@ class SetupActivity : Activity() {
             addView(label("Setup", 24f, bold = true).weight(1f))
             addView(button("Close") { finish() }.apply { layoutParams = LinearLayout.LayoutParams(dp(110), LinearLayout.LayoutParams.WRAP_CONTENT) })
         })
+        if (!prefs.welcomeDone) welcomeSection()
         deviceSection(); modeSection(); voiceSection(); paymentsSection(); shopSection(); tokenSection()
         maintenanceSection(); securitySection(); remoteSection(); logSection(); seenSection(); dangerSection()
     }
@@ -87,6 +88,62 @@ class SetupActivity : Activity() {
     }
 
     private fun LinearLayout.note(text: String, color: Int = C.MUTED) = addView(label(text, 14f, color = color))
+
+    // ---------------------------------------------------------------- Getting started
+    /** First-run checklist. Disappears after "Finish setup" (everything stays reachable below). */
+    private fun welcomeSection() {
+        val s = section("👋 Getting started", C.WARN_BG)
+        val hi = prefs.language == "hi"
+        val access = PaymentHub.hasNotificationAccess(this)
+        if (owner() && prefs.kioskLocked) {
+            s.note("This phone is a locked kiosk. Step 0: scroll to Maintenance → Start maintenance, so the buttons below can open Android settings.", C.RED)
+        }
+        s.note("1. Language / भाषा", C.TEXT)
+        s.addView(row().apply {
+            addView(button((if (hi) "● " else "○ ") + "हिंदी") { prefs.language = "hi"; build() }.weight(1f))
+            addView(button((if (!hi) "● " else "○ ") + "English") { prefs.language = "en"; build() }.weight(1f))
+        })
+        s.note("2. What should this phone do? (you can change it any time in Mode below)", C.TEXT)
+        for (id in ModeRegistry.ids()) {
+            s.addView(button((if (id == prefs.mode) "● " else "○ ") + ModeRegistry.create(id).title(prefs.language)) {
+                prefs.mode = id; changed()
+            })
+        }
+        val needsAccess = ModeRegistry.get(prefs.mode).spec.notifications
+        if (needsAccess) {
+            s.note("3. Notification access " + (if (access) "✅ ON" else "❌ OFF: tap the button, find Kiosk, turn it ON"), if (access) C.GREEN else C.RED)
+            if (!access) {
+                s.addView(button("Open notification access") { openExternal(Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS")) })
+                s.note("Android 13+: if the switch is grey, tap 'App info' below → ⋮ (top right) → Allow restricted settings, then try again.")
+            }
+        }
+        s.note("4. Keep it running (important on Xiaomi, Oppo, Vivo, Samsung)", C.TEXT)
+        s.addView(button("App info: Autostart ON, Battery = No restrictions") { openAppInfo() })
+        s.addView(button("Battery optimisation list: set Kiosk to 'Don't optimise'") {
+            openExternal(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+        })
+        s.note("5. Sound", C.TEXT)
+        s.addView(button("🔊 Test sound") { Voice.applyVolume(this); Voice.say(this, Announcement.Test) })
+        if (TtsEngine.languageAvailable["hi-IN"] == false)
+            s.note("Hindi voice is not installed: Text-to-speech settings (Maintenance section) → Install voice data → Hindi.", C.RED)
+        if (needsAccess) s.addView(button("Test payment (fake)") {
+            PaymentHub.onPayment(this, Payment(50.0, "Test button", "Test"), Dedupe.Channel.APP, test = true)
+        })
+        s.note("Shop name / UPI ID (for the customer display) are in the Shop section below. " +
+            "Later, to come back here: " + (if (owner()) "tap the title 7 times and enter your PIN." else "tap ⚙ Setup at the top right."))
+        s.addView(button("✅ Finish setup") { prefs.welcomeDone = true; finish() })
+    }
+
+    private fun openAppInfo() {
+        // Xiaomi has a separate Autostart screen; try it first, then the normal app info page.
+        val miui = Intent().setClassName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity")
+        val info = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:$packageName"))
+        if (owner() && prefs.kioskLocked) { openExternal(info); return }
+        if (Build.MANUFACTURER.equals("Xiaomi", true) || Build.MANUFACTURER.equals("Redmi", true) || Build.MANUFACTURER.equals("POCO", true)) {
+            try { startActivity(miui); return } catch (_: Exception) { }
+        }
+        openExternal(info)
+    }
 
     // ---------------------------------------------------------------- Device
     private fun deviceSection() {
@@ -201,6 +258,8 @@ class SetupActivity : Activity() {
         s.addView(button("Phone settings") { openExternal(Intent(Settings.ACTION_SETTINGS)) })
         s.addView(button("Text-to-speech settings") { openExternal(Intent("com.android.settings.TTS_SETTINGS")) })
         s.addView(button("Battery settings (keep app running)") { openExternal(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) })
+        s.addView(button("App info (autostart, battery, restricted settings)") { openAppInfo() })
+        s.addView(button("Show the Getting started steps again") { prefs.welcomeDone = false; build() })
         s.addView(button("Open Play Store") { launch("com.android.vending") })
         for ((pkg, name) in PaymentParser.UPI_APPS) {
             if (packageManager.getLaunchIntentForPackage(pkg) != null) s.addView(button("Open $name") { launch(pkg) })
